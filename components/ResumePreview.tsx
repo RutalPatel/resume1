@@ -1,10 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Download, Loader2, Eye, FileText } from "lucide-react";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 
 interface ResumeData {
   personal: {
@@ -37,11 +35,20 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
   const resumeRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [viewMode, setViewMode] = useState<"preview" | "full">("preview");
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => { setIsClient(true); }, []);
 
   const downloadPDF = async () => {
-    if (!resumeRef.current) return;
+    if (!resumeRef.current || !isClient) return;
     setDownloading(true);
     try {
+      // Dynamic import to avoid SSR issues
+      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+        import("jspdf"),
+        import("html2canvas"),
+      ]);
+
       const canvas = await html2canvas(resumeRef.current, { scale: 2, useCORS: true, logging: false });
       const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF("p", "mm", "a4");
@@ -53,7 +60,8 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       pdf.addImage(imgData, "PNG", 0, 0, imgWidth * ratio, imgHeight * ratio);
       pdf.save(`${data.personal.fullName || "Resume"}_ResumePro.pdf`);
     } catch (e) {
-      console.error(e);
+      console.error("PDF generation failed:", e);
+      alert("PDF download failed. Please try again.");
     } finally {
       setDownloading(false);
     }
@@ -65,8 +73,8 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
         <h1 className="text-3xl font-bold text-gray-900">{data.personal.fullName || "Your Name"}</h1>
         <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-600">
           {data.personal.email && <span>{data.personal.email}</span>}
-          {data.personal.phone && <span>| {data.personal.phone}</span>}
-          {data.personal.location && <span>| {data.personal.location}</span>}
+          {data.personal.phone && <span>• {data.personal.phone}</span>}
+          {data.personal.location && <span>• {data.personal.location}</span>}
         </div>
         <div className="flex flex-wrap gap-3 mt-1 text-sm text-blue-600">
           {data.personal.linkedin && <a href={data.personal.linkedin} className="hover:underline">LinkedIn</a>}
@@ -87,7 +95,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
             <div key={i} className="mb-4">
               <div className="flex justify-between items-start">
                 <div><h3 className="font-bold text-gray-900">{exp.role}</h3><p className="text-gray-700">{exp.company}</p></div>
-                <span className="text-sm text-gray-500">{exp.startDate} - {exp.current ? "Present" : exp.endDate}</span>
+                <span className="text-sm text-gray-500">{exp.startDate} – {exp.current ? "Present" : exp.endDate}</span>
               </div>
               <p className="text-sm text-gray-600 mt-1 whitespace-pre-line">{exp.description}</p>
             </div>
@@ -101,7 +109,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
             <div key={i} className="mb-3">
               <div className="flex justify-between items-start">
                 <div><h3 className="font-bold text-gray-900">{edu.school}</h3><p className="text-gray-700">{edu.degree} {edu.field && `in ${edu.field}`}</p></div>
-                <span className="text-sm text-gray-500">{edu.startDate} - {edu.endDate}</span>
+                <span className="text-sm text-gray-500">{edu.startDate} – {edu.endDate}</span>
               </div>
               {edu.grade && <p className="text-sm text-gray-600">Grade: {edu.grade}</p>}
             </div>
@@ -155,9 +163,9 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
         <h1 className="text-3xl font-bold text-gray-900">{data.personal.fullName || "Your Name"}</h1>
         <div className="flex justify-center flex-wrap gap-2 mt-2 text-sm text-gray-600">
           {data.personal.email && <span>{data.personal.email}</span>}
-          {data.personal.phone && <span>| {data.personal.phone}</span>}
-          {data.personal.location && <span>| {data.personal.location}</span>}
-          {data.personal.linkedin && <span>| <a href={data.personal.linkedin} className="text-blue-600">LinkedIn</a></span>}
+          {data.personal.phone && <span>• {data.personal.phone}</span>}
+          {data.personal.location && <span>• {data.personal.location}</span>}
+          {data.personal.linkedin && <span>• <a href={data.personal.linkedin} className="text-blue-600">LinkedIn</a></span>}
         </div>
       </div>
       {data.personal.summary && (
@@ -171,7 +179,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           <h2 className="text-md font-bold border-b border-gray-300 pb-1 mb-3">EXPERIENCE</h2>
           {data.experience.map((exp, i) => (
             <div key={i} className="mb-3">
-              <div className="flex justify-between"><span className="font-bold">{exp.role}</span><span className="text-sm text-gray-500">{exp.startDate} - {exp.current ? "Present" : exp.endDate}</span></div>
+              <div className="flex justify-between"><span className="font-bold">{exp.role}</span><span className="text-sm text-gray-500">{exp.startDate} – {exp.current ? "Present" : exp.endDate}</span></div>
               <p className="text-sm text-gray-700">{exp.company}</p>
               <p className="text-sm text-gray-600 mt-1">{exp.description}</p>
             </div>
@@ -183,8 +191,8 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           <h2 className="text-md font-bold border-b border-gray-300 pb-1 mb-3">EDUCATION</h2>
           {data.education.map((edu, i) => (
             <div key={i} className="mb-2">
-              <div className="flex justify-between"><span className="font-bold">{edu.school}</span><span className="text-sm text-gray-500">{edu.startDate} - {edu.endDate}</span></div>
-              <p className="text-sm text-gray-700">{edu.degree} {edu.field && `- ${edu.field}`}</p>
+              <div className="flex justify-between"><span className="font-bold">{edu.school}</span><span className="text-sm text-gray-500">{edu.startDate} – {edu.endDate}</span></div>
+              <p className="text-sm text-gray-700">{edu.degree} {edu.field && `– ${edu.field}`}</p>
             </div>
           ))}
         </div>
@@ -201,7 +209,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           {data.projects.map((proj, i) => (
             <div key={i} className="mb-2">
               <span className="font-bold">{proj.name}</span>
-              {proj.link && <span> - <a href={proj.link} className="text-blue-600 text-sm">Link</a></span>}
+              {proj.link && <span> – <a href={proj.link} className="text-blue-600 text-sm">Link</a></span>}
               <p className="text-sm text-gray-600">{proj.description}</p>
             </div>
           ))}
@@ -212,7 +220,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           <h2 className="text-md font-bold border-b border-gray-300 pb-1 mb-3">CERTIFICATIONS</h2>
           {data.certifications.map((cert, i) => (
             <div key={i} className="mb-1">
-              <span className="font-bold">{cert.name}</span> - {cert.issuer} ({cert.date})
+              <span className="font-bold">{cert.name}</span> – {cert.issuer} ({cert.date})
             </div>
           ))}
         </div>
@@ -241,7 +249,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           {data.experience.map((exp, i) => (
             <div key={i} className="mb-4">
               <h3 className="font-bold text-gray-900">{exp.role}</h3>
-              <p className="text-sm text-gray-600">{exp.company} | {exp.startDate} - {exp.current ? "Present" : exp.endDate}</p>
+              <p className="text-sm text-gray-600">{exp.company} | {exp.startDate} – {exp.current ? "Present" : exp.endDate}</p>
               <p className="text-sm text-gray-700 mt-2">{exp.description}</p>
             </div>
           ))}
@@ -253,7 +261,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           {data.education.map((edu, i) => (
             <div key={i} className="mb-3">
               <h3 className="font-bold text-gray-900">{edu.school}</h3>
-              <p className="text-sm text-gray-600">{edu.degree} {edu.field && `in ${edu.field}`} | {edu.startDate} - {edu.endDate}</p>
+              <p className="text-sm text-gray-600">{edu.degree} {edu.field && `in ${edu.field}`} | {edu.startDate} – {edu.endDate}</p>
             </div>
           ))}
         </div>
@@ -285,6 +293,22 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       default: return renderModernTemplate();
     }
   };
+
+  if (!isClient) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary-500" />
+            Live Preview
+          </h3>
+        </div>
+        <div className="bg-gray-100 rounded-xl p-8 text-center text-gray-500">
+          Loading preview...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
